@@ -84,9 +84,9 @@ export function Breakdown({
   const was = new Map<string, number>();
   for (const row of beforeRows)
     for (const name of namesOf(row)) was.set(name, (was.get(name) ?? 0) + Number(row.usd));
-  // A part spent before and not now is a change worth seeing (not for trips: each is once).
-  if (!isTrip)
-    for (const name of was.keys()) if (!found.has(name)) found.set(name, { usd: 0, count: 0 });
+  // Only parts with spending in the shown period get a line. A merchant or person paid in the
+  // period before but not now would be a line of $0 with no transactions behind it, which says
+  // nothing; the period before still feeds the change tag of the parts that do appear.
   const sum = rows.reduce((total, row) => total + Number(row.usd), 0);
 
   const items = [...found.entries()].map(([name, item]) => {

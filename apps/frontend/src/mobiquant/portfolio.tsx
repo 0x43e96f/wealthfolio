@@ -63,6 +63,12 @@ const unitNames: Record<(typeof units)[number], string> = {
   CNY: "人民币",
   HKD: "港元",
 };
+const unitSigns: Record<(typeof units)[number], string> = {
+  USD: "$",
+  CAD: "C$",
+  CNY: "¥",
+  HKD: "HK$",
+};
 const bars = [
   ["1h", "1 小时"],
   ["4h", "4 小时"],
@@ -735,6 +741,14 @@ export function Portfolio() {
   const priced = (value: string | null | undefined) =>
     rate ? amount(convert(value, rate), unit) : usd(value);
   const money = (value: string | null | undefined) => (hidden ? "••••" : priced(value));
+  // Chart axes: 12k, 3.4k, 850 with the chosen currency's sign. Floats are fine, cents are noise.
+  const short = (value: number) => {
+    if (hidden) return "••••";
+    const shown = Math.abs(value) * (rate ? Number(rate) : 1);
+    const body =
+      shown >= 1000 ? `${(shown / 1000).toFixed(shown >= 10_000 ? 0 : 1)}k` : `${Math.round(shown)}`;
+    return `${value < 0 ? "-" : ""}${unitSigns[unit]}${body}`;
+  };
   const privateText = (value: string) => (hidden ? "••••" : value);
   const refresh = useCallback(async () => {
     controller.current?.abort();
@@ -1612,7 +1626,13 @@ export function Portfolio() {
               </div>
             )}
             {tab === "消费" && spending && (
-              <SpendingTab spending={spending} money={money} refresh={refresh} fail={setError} />
+              <SpendingTab
+                spending={spending}
+                money={money}
+                short={short}
+                refresh={refresh}
+                fail={setError}
+              />
             )}
             {tab === "资产分布" && (
               <div className="space-y-8">

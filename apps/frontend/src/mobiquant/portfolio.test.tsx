@@ -880,8 +880,10 @@ describe("private Portfolio", () => {
   const stubSpending = (
     spending: object,
     calls: { url: string; method?: string; body?: string }[],
+    fx?: Record<string, string>,
   ) => {
     const data = context();
+    if (fx) data.fx = fx;
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string, init?: RequestInit) => {
@@ -1179,11 +1181,44 @@ describe("private Portfolio", () => {
       expect(totalShown("$30.00")).toBeTruthy();
       // October 20 is past the 7th, so it is not in the comparison.
       expect(screen.getByText("2026-10 同期（1–7 日）：$60.00", { exact: false })).toBeTruthy();
-      // Each part carries its own change; 购物 was spent before and not now.
+      // Each part carries its own change; 购物 was spent before and not now, so it has no line
+      // (a line of $0 with no transactions behind it says nothing).
       const groupsSplit = within(screen.getByLabelText("拆分"));
       expect(groupsSplit.getByText("多 $20.00", { exact: false })).toBeTruthy();
-      expect(groupsSplit.getByText("购物")).toBeTruthy();
-      expect(groupsSplit.getByText("少 $50.00", { exact: false })).toBeTruthy();
+      expect(groupsSplit.queryByText("购物")).toBeNull();
+      expect(groupsSplit.queryByText("少 $50.00", { exact: false })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("writes the trend's axis amounts in the currency chosen on the net worth card", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-07T12:00:00"));
+    try {
+      const spending = {
+        records: [
+          spendRow("a", "2026-06-10", "WESTJET", "900", "交通出行"),
+          spendRow("b", "2026-05-02", "UBER EATS", "100", "餐饮"),
+        ],
+        categories: ["餐饮", "交通出行"],
+        groups: { order: ["吃喝", "交通与玩乐"], of: { 餐饮: "吃喝", 交通出行: "交通与玩乐" } },
+        cards: [],
+        topup_check: [],
+        cashback_earned_usd: "0",
+        cashback_claimed_usd: "0",
+      };
+      stubSpending(spending, [], { USD: "1.000000", CAD: "1.421400" });
+      render(<Portfolio />);
+      fireEvent.click(await screen.findByRole("button", { name: "消费" }));
+      const axis = async () => (await screen.findByRole("img", { name: /每月消费走势/ })).textContent;
+      expect(await axis()).toMatch(/\$\d/);
+      fireEvent.change(await screen.findByRole("combobox", { name: "计价币种" }), {
+        target: { value: "CAD" },
+      });
+      const text = await axis();
+      expect(text).toMatch(/C\$\d/);
+      expect(text).not.toMatch(/(^|[^C])\$\d/);
     } finally {
       vi.useRealTimers();
     }

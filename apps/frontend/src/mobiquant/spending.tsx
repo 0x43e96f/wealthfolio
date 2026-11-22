@@ -68,11 +68,13 @@ const addTo = (map: Map<string, number>, key: string, usd: number) =>
 export function SpendingTab({
   spending,
   money,
+  short,
   refresh,
   fail,
 }: {
   spending: Spending;
   money: (value: string | null | undefined) => string;
+  short: (usd: number) => string; // a dollar figure as 12k in the chosen currency, for chart axes
   refresh: () => Promise<void>;
   fail: (message: string) => void;
 }) {
@@ -707,6 +709,7 @@ export function SpendingTab({
             running={thisMonth}
             onPick={pickMonth}
             money={moneyText}
+            short={short}
           />
         )}
       </section>

@@ -42,22 +42,20 @@ export function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-// $12k, $3.4k, $850: for gridlines and year totals, where the cents are noise.
-const short = (usd: number) =>
-  usd >= 1000 ? `$${(usd / 1000).toFixed(usd >= 10_000 ? 0 : 1)}k` : `$${Math.round(usd)}`;
-
 export function SpendingTrend({
   points,
   chosen,
   running,
   onPick,
   money,
+  short,
 }: {
   points: TrendPoint[];
   chosen: (key: string) => boolean;
   running: string; // the month still under way, or ""
   onPick: (key: string) => void;
   money: (usd: number) => string;
+  short: (usd: number) => string; // gridline and year-total amounts, in the chosen currency
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
