@@ -12,14 +12,7 @@ import { Button } from "@wealthfolio/ui/components/ui/button";
 import { DailyAttribution } from "./attribution";
 import { SpendingTab } from "./spending";
 import { Card, CardContent, CardHeader, CardTitle } from "@wealthfolio/ui/components/ui/card";
-import {
-  ChevronDown,
-  ChevronRight,
-  RefreshCw,
-  ShieldCheck,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import {
   amount,
   convert,
@@ -266,7 +259,8 @@ function Trend({
         {range ? (
           <>
             <span>
-              已放大：{points[from].date} 至 {points[to].date}{"\u3000"}按住图表左右拖动
+              已放大：{points[from].date} 至 {points[to].date}
+              {"\u3000"}按住图表左右拖动
             </span>
             <button type="button" className="underline" onClick={() => shift(-1)}>
               ← 往前
@@ -405,8 +399,8 @@ function TrendView({
       <div className="text-muted-foreground mt-1 flex justify-between text-xs">
         <span>{points[0].date}</span>
         <span>
-          区间最低 {money(String(points[values.indexOf(low)].net_usd))}{"\u3000"}最高{" "}
-          {money(String(points[values.indexOf(high)].net_usd))}
+          区间最低 {money(String(points[values.indexOf(low)].net_usd))}
+          {"\u3000"}最高 {money(String(points[values.indexOf(high)].net_usd))}
         </span>
         <span>{points[points.length - 1].date}</span>
       </div>
@@ -629,7 +623,11 @@ function Pie({
         {current ? (
           <>
             <p className="mb-2 font-medium">
-              {current.label}{"\u3000"}{percent(current.share)}{"\u3000"}{current.value}
+              {current.label}
+              {"\u3000"}
+              {percent(current.share)}
+              {"\u3000"}
+              {current.value}
               <span className="text-muted-foreground ml-2 text-xs font-normal">
                 {held === current.label ? "已固定　再点一次取消" : "点击可固定"}
               </span>
@@ -745,7 +743,9 @@ export function Portfolio() {
     if (hidden) return "••••";
     const shown = Math.abs(value) * (rate ? Number(rate) : 1);
     const body =
-      shown >= 1000 ? `${(shown / 1000).toFixed(shown >= 10_000 ? 0 : 1)}k` : `${Math.round(shown)}`;
+      shown >= 1000
+        ? `${(shown / 1000).toFixed(shown >= 10_000 ? 0 : 1)}k`
+        : `${Math.round(shown)}`;
     return `${value < 0 ? "-" : ""}${unitSigns[unit]}${body}`;
   };
   const privateText = (value: string) => (hidden ? "••••" : value);
@@ -1133,7 +1133,8 @@ export function Portfolio() {
     // (2026-12-14, the owner: Portfolio looked like another product). On its own it keeps a reading width.
     <main
       className={
-        "mq-page bg-background text-foreground min-h-screen " + (embedded ? "p-3 md:p-4" : "p-4 md:p-8")
+        "mq-page bg-background text-foreground min-h-screen " +
+        (embedded ? "p-3 md:p-4" : "p-4 md:p-8")
       }
     >
       <div className={(embedded ? "" : "mx-auto max-w-7xl ") + "space-y-4"}>
@@ -1218,7 +1219,9 @@ export function Portfolio() {
               <CardTitle className="text-muted-foreground text-sm font-medium">自有账户</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-semibold tabular-nums">{context?.overview.included_accounts ?? "—"}</p>
+              <p className="text-2xl font-semibold tabular-nums">
+                {context?.overview.included_accounts ?? "—"}
+              </p>
               <p className="text-muted-foreground mt-2 text-xs">
                 已估值 {context?.overview.valued_accounts ?? "—"} 个{"\u3000"}观察与重复账户不计入
               </p>
@@ -1281,15 +1284,15 @@ export function Portfolio() {
               <div className="mb-6 space-y-3">
                 <div className="flex flex-wrap gap-2">
                   {bars.map(([value, title]) => (
-                    <Button
+                    <button
+                      type="button"
                       key={value}
-                      size="sm"
-                      variant={bar === value ? "default" : "outline"}
+                      className={"mq-chip" + (bar === value ? " is-on" : "")}
                       onClick={() => setBar(value)}
                       aria-pressed={bar === value}
                     >
                       {title}
-                    </Button>
+                    </button>
                   ))}
                 </div>
                 {plotted.length > 0 && !hidden && <Trend points={plotted} money={money} />}
@@ -1358,17 +1361,19 @@ export function Portfolio() {
                         ["generated", "净值 + 累计出金"],
                       ] as const
                     ).map(([value, title]) => (
-                      <Button
+                      <button
+                        type="button"
                         key={value}
-                        size="sm"
-                        variant={line === value ? "default" : "outline"}
+                        className={"mq-chip" + (line === value ? " is-on" : "")}
                         onClick={() => setLine(value)}
+                        aria-pressed={line === value}
                       >
                         {title}
-                      </Button>
+                      </button>
                     ))}
                     <Button
                       size="sm"
+                      variant="outline"
                       className="ml-auto"
                       onClick={() => {
                         const form = document.getElementById("cashout-form");
@@ -1476,7 +1481,8 @@ export function Portfolio() {
                             ))}
                           </select>
                           <span className="text-muted-foreground text-xs">
-                            共 {shown.length} 笔{"\u3000"}{money(String(sum))}
+                            共 {shown.length} 笔{"\u3000"}
+                            {money(String(sum))}
                           </span>
                         </div>
                         <Rows
@@ -1631,11 +1637,12 @@ export function Portfolio() {
               <div className="space-y-8">
                 <div className="flex flex-wrap gap-2">
                   {(["大类", "币种", "平台", "托管", "合并"] as const).map((item) => (
-                    <Button
+                    <button
+                      type="button"
                       key={item}
-                      size="sm"
-                      variant={split === item ? "default" : "outline"}
+                      className={"mq-chip" + (split === item ? " is-on" : "")}
                       onClick={() => setSplit(item)}
+                      aria-pressed={split === item}
                     >
                       {item === "大类"
                         ? "按大类"
@@ -1646,7 +1653,7 @@ export function Portfolio() {
                             : item === "托管"
                               ? "加密 vs 现实资产"
                               : "跨账户合并持仓"}
-                    </Button>
+                    </button>
                   ))}
                 </div>
                 {(allocation?.observations ?? []).length > 0 && (
@@ -1681,7 +1688,9 @@ export function Portfolio() {
                 )}
                 {split === "托管" && (
                   <section>
-                    <h3 className="mb-3 text-sm font-medium">加密 vs 现实资产{"\u3000"}已知净资产</h3>
+                    <h3 className="mb-3 text-sm font-medium">
+                      加密 vs 现实资产{"\u3000"}已知净资产
+                    </h3>
                     <Pie
                       label="加密与现实资产占比"
                       rows={(allocation?.by_realm ?? []).map((row) => ({
@@ -1946,8 +1955,10 @@ export function Portfolio() {
                 </p>
                 {exposure && positions.length > 0 && (
                   <p className="mb-4 text-sm">
-                    多头 {money(exposure.long_usd)}{"\u3000"}空头 {money(exposure.short_usd)}{"\u3000"}净敞口{" "}
-                    {money(exposure.net_usd)}{"\u3000"}总名义 {money(exposure.gross_usd)}
+                    多头 {money(exposure.long_usd)}
+                    {"\u3000"}空头 {money(exposure.short_usd)}
+                    {"\u3000"}净敞口 {money(exposure.net_usd)}
+                    {"\u3000"}总名义 {money(exposure.gross_usd)}
                     {exposure.gross_to_net_assets
                       ? `\u3000总名义为已知净资产的 ${exposure.gross_to_net_assets} 倍`
                       : ""}
@@ -2058,14 +2069,15 @@ export function Portfolio() {
               <>
                 <div className="mb-4 flex flex-wrap gap-2">
                   {(["汇总", "成交", "资金"] as const).map((item) => (
-                    <Button
+                    <button
+                      type="button"
                       key={item}
-                      size="sm"
-                      variant={flow === item ? "default" : "outline"}
+                      className={"mq-chip" + (flow === item ? " is-on" : "")}
                       onClick={() => setFlow(item)}
+                      aria-pressed={flow === item}
                     >
                       {item === "汇总" ? "按标的汇总" : item === "成交" ? "成交明细" : "资金流水"}
-                    </Button>
+                    </button>
                   ))}
                 </div>
                 {flow !== "资金" && tradesBusy && (
