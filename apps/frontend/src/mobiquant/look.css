@@ -67,7 +67,15 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
 }
 
-/* The main site's tab bar (web/static/theme.css .mq-tabs / .mq-tab): a sunk bar, the part open lifted out of it. */
+/* The main site's tab bar (web/static/theme.css .mq-tabs / .mq-tab): a sunk bar, the part open lifted out of it.
+   A part not open is written in slate 600 in the light look: the muted grey on the bar's tint is 4.1:1, under
+   the 4.5:1 a 14px label needs (Codex review of fbb65b7b); in the dark look the muted grey reads well. */
+:root {
+  --mq-tab-text: #475569;
+}
+.dark {
+  --mq-tab-text: var(--muted-foreground);
+}
 .mq-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -89,7 +97,7 @@ body {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.25rem;
-  color: var(--muted-foreground);
+  color: var(--mq-tab-text);
   transition:
     color 150ms ease,
     background-color 150ms ease,
