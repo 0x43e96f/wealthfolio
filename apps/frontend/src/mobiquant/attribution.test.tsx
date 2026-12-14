@@ -369,7 +369,7 @@ describe("daily card attribution", () => {
     expect(row("06651").textContent).toContain("-5,920.00 HKD");
     expect(within(region).queryByText("PENNY")).not.toBeInTheDocument();
     expect(row("LITE").parentElement!.textContent).toContain(
-      "买入均价 1,087 → 卖出均价 1,079 USD · 卖出 9 · 10-09 起 · 按成交均价算",
+      "买入均价 1,087 → 卖出均价 1,079 USD\u3000卖出 9\u300010-09 起\u3000按成交均价算",
     );
   });
   it("removes the old summary after failed refresh", async () => {

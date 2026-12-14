@@ -63,7 +63,64 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: "IBM Plex Sans", "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* the main site's faces (web/static/theme.js FONTS): the system's, PingFang for Chinese */
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+}
+
+/* The main site's tab bar (web/static/theme.css .mq-tabs / .mq-tab): a sunk bar, the part open lifted out of it. */
+.mq-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: 100%;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--secondary) 55%, transparent);
+  border: 1px solid var(--border);
+}
+.mq-tab {
+  flex: 1 1 0;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  padding: 0.5rem 0.75rem;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.mq-tab:hover {
+  color: var(--foreground);
+}
+.mq-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.mq-tab.is-on {
+  color: var(--foreground);
+  font-weight: 600;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--input),
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 6px 14px -8px rgb(0 0 0 / 0.5);
+}
+@media (max-width: 640px) {
+  .mq-tab {
+    flex: 1 1 30%;
+    padding: 0.5rem 0.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mq-tab {
+    transition: none;
+  }
 }
 
 /* The main site's card look (MobiQuant web/static/theme.css: .mq-card, .mq-tone-*, .mq-stat, .mq-group), so the

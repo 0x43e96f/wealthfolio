@@ -224,37 +224,37 @@ describe("private Portfolio", () => {
     expect(screen.getByRole("img", { name: "资产大类占比" })).toBeTruthy();
     // Pointing at a category lists what is in it.
     fireEvent.mouseEnter(screen.getByRole("button", { name: /主流币/ }));
-    expect(screen.getByText(/BTC · \$123\.45/)).toBeTruthy();
+    expect(screen.getByText(/BTC \$123\.45/)).toBeTruthy();
     expect(screen.getAllByText("主流币").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Binance · 1 个账户")).toBeNull();
+    expect(screen.queryByText("Binance 1 个账户")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "按币种" }));
     expect(screen.getByRole("img", { name: "币种占比" })).toBeTruthy();
     fireEvent.mouseEnter(screen.getByRole("button", { name: /港元资产/ }));
-    expect(screen.getByText(/股票与证券合计 · \$300\.00/)).toBeTruthy();
+    expect(screen.getByText(/股票与证券合计 \$300\.00/)).toBeTruthy();
     // A click holds the slice: passing over another on the way to the list
     // changes nothing, and leaving the chart does not clear it.
     fireEvent.click(screen.getByRole("button", { name: /港元资产/ }));
     fireEvent.mouseEnter(screen.getByRole("button", { name: /加密货币/ }));
     fireEvent.mouseLeave(screen.getByRole("img", { name: "币种占比" }).parentElement!);
-    expect(screen.getByText(/股票与证券合计 · \$300\.00/)).toBeTruthy();
+    expect(screen.getByText(/股票与证券合计 \$300\.00/)).toBeTruthy();
     expect(screen.getByText(/已固定/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /港元资产/ }));
     expect(screen.queryByText(/已固定/)).toBeNull();
     fireEvent.mouseEnter(screen.getByRole("button", { name: /港元资产/ }));
-    expect(screen.getByText(/1 A · \$300\.00/)).toBeTruthy();
+    expect(screen.getByText(/1 A \$300\.00/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "按平台" }));
-    expect(screen.getAllByText("Binance · 1 个账户").length).toBeGreaterThan(0);
-    fireEvent.mouseEnter(screen.getByRole("button", { name: /Binance · 1 个账户/ }));
-    expect(screen.getByText(/My Binance · \$123\.45/)).toBeTruthy();
+    expect(screen.getAllByText("Binance 1 个账户").length).toBeGreaterThan(0);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /Binance\s1 个账户/ }));
+    expect(screen.getByText(/My Binance \$123\.45/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "加密 vs 现实资产" }));
     expect(screen.getByRole("img", { name: "加密与现实资产占比" })).toBeTruthy();
     fireEvent.mouseEnter(screen.getByRole("button", { name: /^现实资产/ }));
-    expect(screen.getByText(/IBKR 盈透 · My IBKR · \$30\.86/)).toBeTruthy();
+    expect(screen.getByText(/IBKR 盈透 My IBKR \$30\.86/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "跨账户合并持仓" }));
     // The merged view leads with each asset's share and where it is held.
     expect(screen.getByRole("img", { name: "各资产占比" })).toBeTruthy();
     fireEvent.mouseEnter(screen.getByRole("button", { name: /^BTC/ }));
-    expect(screen.getByText(/My Binance · \$123\.45/)).toBeTruthy();
+    expect(screen.getByText(/My Binance \$123\.45/)).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索资产" }), {
       target: { value: "eth" },
     });
@@ -1606,10 +1606,10 @@ describe("private Portfolio", () => {
     const spending = {
       records: [
         {
-          ...spendRow("a", "2026-07-02", "手续费 · 7 Eleven", "0.30", "卡费用"),
+          ...spendRow("a", "2026-07-02", "手续费 7 Eleven", "0.30", "卡费用"),
           card: "plasma",
           source: "plasma",
-          label: "手续费 · 7 Eleven",
+          label: "手续费 7 Eleven",
         },
         {
           ...spendRow("b", "2026-07-02", "7 Eleven", "12", "超市"),
@@ -1620,7 +1620,7 @@ describe("private Portfolio", () => {
           ...spendRow("c", "2026-07-03", "ANNUAL FEE", "120", "卡费用"),
           card: "Amex Cobalt",
           source: "amex",
-          label: "ANNUAL FEE · Amex Cobalt",
+          label: "ANNUAL FEE Amex Cobalt",
         },
       ],
       categories: ["卡费用", "超市"],
@@ -1636,8 +1636,8 @@ describe("private Portfolio", () => {
     expect(await screen.findByText("$132.30", { selector: "p.text-3xl" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /消费明细/ }));
     // A crypto card's fee says which card it was; a fee already naming its card is left as is.
-    expect(screen.getByText("手续费 · 7 Eleven · Plasma 卡")).toBeTruthy();
-    expect(screen.getByText("ANNUAL FEE · Amex Cobalt")).toBeTruthy();
+    expect(screen.getByText("手续费 7 Eleven Plasma 卡")).toBeTruthy();
+    expect(screen.getByText("ANNUAL FEE Amex Cobalt")).toBeTruthy();
     const split = () => within(screen.getByLabelText("拆分"));
     fireEvent.click(split().getByRole("button", { name: "卡" }));
     fireEvent.click(split().getByRole("button", { name: "Plasma 卡" }));
@@ -1744,7 +1744,7 @@ describe("private Portfolio", () => {
     await screen.findByText("My Binance");
     expect(screen.getAllByText("$123.45").length).toBeGreaterThan(0);
     expect(screen.getAllByText("$23.45").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Wealthfolio 账本状态读取中/)).toBeInTheDocument();
+    expect(screen.getByText(/账本状态读取中/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "刷新中" })).toBeDisabled();
     expect(unanswered).toHaveLength(3);
     unanswered.forEach((answer) => answer());

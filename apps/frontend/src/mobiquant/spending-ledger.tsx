@@ -339,7 +339,7 @@ function Row({
   const label = row.label ?? row.description;
   const card = cardName(row);
   const title =
-    row.category === "卡费用" && card && !label.includes(card) ? `${label} · ${card}` : label;
+    row.category === "卡费用" && card && !label.includes(card) ? `${label}\u3000${card}` : label;
   const foreign = row.orig_currency && row.orig_currency !== "USD";
   return (
     <li className="px-2 py-2">

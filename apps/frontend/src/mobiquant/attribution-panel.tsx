@@ -326,8 +326,8 @@ export function AttributionPanel({
                           : decimal(part.change_pct) == null
                             ? "—"
                             : `${Number(part.change_pct).toFixed(2)}%`}
-                        {part.activity_count > 0 && ` · ${part.activity_count} 笔活动`}
-                        {part.reason && ` · ${part.reason}`}
+                        {part.activity_count > 0 && `\u3000${part.activity_count} 笔活动`}
+                        {part.reason && `\u3000${part.reason}`}
                       </p>
                     </div>
                     <p className={tone(part.price_effect_usd)}>
@@ -341,7 +341,7 @@ export function AttributionPanel({
                       <p className="text-muted-foreground col-span-full -mt-2 text-left text-[11px]">
                         {hidden
                           ? "••••"
-                          : `买入均价 ${plain(part.closed.average_buy)} → 卖出均价 ${plain(part.closed.average_sell)} ${part.closed.quote} · 卖出 ${plain(part.closed.quantity)} · ${day(part.closed.opened_at)?.slice(5) ?? "—"} 起 · ${BASIS[part.closed.basis] ?? ""}`}
+                          : `买入均价 ${plain(part.closed.average_buy)} → 卖出均价 ${plain(part.closed.average_sell)} ${part.closed.quote}\u3000卖出 ${plain(part.closed.quantity)}\u3000${day(part.closed.opened_at)?.slice(5) ?? "—"} 起\u3000${BASIS[part.closed.basis] ?? ""}`}
                       </p>
                     )}
                   </div>
@@ -365,26 +365,26 @@ export function AttributionPanel({
             <summary className="hover:text-foreground cursor-pointer">账户与口径</summary>
             <div className="mt-2 space-y-2">
               <p>
-                可比较 {data.comparable_accounts}/{data.counted_accounts} 个账户 · 明细更新于{" "}
+                可比较 {data.comparable_accounts}/{data.counted_accounts} 个账户{"\u3000"}明细更新于{" "}
                 {stamp(data.end)}（温哥华）。{data.partial && "部分账户不可比，其变化留在差额。"}
                 {data.basis_changed && "账户范围有变化。"}
               </p>
               {accounts.map((row) => (
                 <div key={row.connection_id} className="border-t pt-2">
                   <p className="text-foreground tabular-nums">
-                    {name(row.account)} · 资产增减 {money(row.observed_change_usd)} · 价格{" "}
-                    {money(row.price_effect_usd)} · 数量 {money(row.quantity_effect_usd)} · 其余{" "}
+                    {name(row.account)}{"\u3000"}资产增减 {money(row.observed_change_usd)}{"\u3000"}价格{" "}
+                    {money(row.price_effect_usd)}{"\u3000"}数量 {money(row.quantity_effect_usd)}{"\u3000"}其余{" "}
                     {money(row.unexplained_usd)}
                   </p>
                   <p>
-                    {stamp(row.observed_start)} → {stamp(row.observed_end)} ·{" "}
+                    {stamp(row.observed_start)} → {stamp(row.observed_end)}{"\u3000"}
                     {row.reasons.join("；") || "快照可比较"}
                   </p>
                 </div>
               ))}
               <p className="border-t pt-2">
-                匹配到 {data.internal_transfers.length} 笔跨账户转账 · {data.account_transfers}{" "}
-                笔账户内划转 · {data.unmatched_movements} 笔资金流去向未确认。
+                匹配到 {data.internal_transfers.length} 笔跨账户转账{"\u3000"}{data.account_transfers}{" "}
+                笔账户内划转{"\u3000"}{data.unmatched_movements} 笔资金流去向未确认。
                 {data.truncated && "活动超过读取上限，计数不完整。"}
               </p>
               <p>{data.note}净值变化含充值与提现；差额也包含卡片日线与账户观察时间的差异。</p>

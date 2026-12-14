@@ -17,7 +17,6 @@ import {
   ChevronRight,
   RefreshCw,
   ShieldCheck,
-  Wallet,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -267,7 +266,7 @@ function Trend({
         {range ? (
           <>
             <span>
-              已放大：{points[from].date} 至 {points[to].date} · 按住图表左右拖动
+              已放大：{points[from].date} 至 {points[to].date}{"\u3000"}按住图表左右拖动
             </span>
             <button type="button" className="underline" onClick={() => shift(-1)}>
               ← 往前
@@ -406,7 +405,7 @@ function TrendView({
       <div className="text-muted-foreground mt-1 flex justify-between text-xs">
         <span>{points[0].date}</span>
         <span>
-          区间最低 {money(String(points[values.indexOf(low)].net_usd))} · 最高{" "}
+          区间最低 {money(String(points[values.indexOf(low)].net_usd))}{"\u3000"}最高{" "}
           {money(String(points[values.indexOf(high)].net_usd))}
         </span>
         <span>{points[points.length - 1].date}</span>
@@ -488,7 +487,7 @@ function Rows({
             </select>
           )}
           <span className="text-muted-foreground self-center text-xs">
-            {shown.length} / {rows.length} 行 · 点击表头排序
+            {shown.length} / {rows.length} 行{"\u3000"}点击表头排序
           </span>
         </div>
       )}
@@ -630,9 +629,9 @@ function Pie({
         {current ? (
           <>
             <p className="mb-2 font-medium">
-              {current.label} · {percent(current.share)} · {current.value}
+              {current.label}{"\u3000"}{percent(current.share)}{"\u3000"}{current.value}
               <span className="text-muted-foreground ml-2 text-xs font-normal">
-                {held === current.label ? "已固定 · 再点一次取消" : "点击可固定"}
+                {held === current.label ? "已固定　再点一次取消" : "点击可固定"}
               </span>
             </p>
             <ul className="space-y-1">
@@ -966,7 +965,7 @@ export function Portfolio() {
       share: row.share,
       detail: [...row.sources]
         .sort((a, b) => Number(b.usd ?? 0) - Number(a.usd ?? 0))
-        .map((source) => `${privateText(source.account)} · ${money(source.usd)}`),
+        .map((source) => `${privateText(source.account)}\u3000${money(source.usd)}`),
     })),
     ...(rest.length
       ? [
@@ -977,7 +976,7 @@ export function Portfolio() {
             detail: [
               ...rest
                 .slice(0, 12)
-                .map((row) => `${row.symbol} · ${money(row.usd)} · ${percent(row.share)}`),
+                .map((row) => `${row.symbol}\u3000${money(row.usd)}\u3000${percent(row.share)}`),
               ...(rest.length > 12 ? [`…… 另有 ${rest.length - 12} 项`] : []),
             ],
           },
@@ -1020,7 +1019,7 @@ export function Portfolio() {
       members,
       platforms: [
         ...new Set(members.map((account) => providers[account.provider] ?? account.provider)),
-      ].join(" · "),
+      ].join("　"),
       latest: members
         .map((account) => account.snapshot?.source_time)
         .filter((value): value is string => !!value)
@@ -1076,7 +1075,7 @@ export function Portfolio() {
                   `${hidden ? "••••" : amount(row.native, row.currency)}` +
                   (row.currency === "USD" ? "" : `（≈ ${money(row.usd)}）`),
               )
-              .join(" · ")}
+              .join("　")}
           </p>
         )}
         <Rows
@@ -1130,44 +1129,43 @@ export function Portfolio() {
   };
 
   return (
-    <main className="mq-page bg-background text-foreground min-h-screen p-4 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-muted-foreground mb-1 text-sm">
-              {embedded ? "真实资产" : "MobiQuant"}
-            </p>
-            <h1 className="text-3xl font-semibold tracking-tight">Portfolio</h1>
-            <p className="text-muted-foreground mt-2 text-sm">
-              交易所与链上钱包 · 只读同步 · 按来源对账
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+    // Inside the main site's frame the page is one of its tabs: as wide as the others, its head one line as theirs
+    // (2026-12-14, the owner: Portfolio looked like another product). On its own it keeps a reading width.
+    <main
+      className={
+        "mq-page bg-background text-foreground min-h-screen " + (embedded ? "p-3 md:p-4" : "p-4 md:p-8")
+      }
+    >
+      <div className={(embedded ? "" : "mx-auto max-w-7xl ") + "space-y-4"}>
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-base font-bold">Portfolio</h1>
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            <ShieldCheck className="size-3.5" />
+            德国节点只读{"\u3000"}
+            {ledger === null
+              ? "账本状态读取中"
+              : ledger.available
+                ? "Wealthfolio 账本已连接"
+                : "Wealthfolio 账本暂不可用"}
+          </p>
+          <div className="ml-auto flex flex-wrap gap-2">
             <Button
               variant="outline"
+              size="sm"
               onClick={() => setHidden((value) => !value)}
               aria-label={hidden ? "显示金额" : "隐藏金额"}
             >
               {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
             </Button>
-            <Button variant="outline" onClick={() => void refresh()} disabled={busy}>
-              <RefreshCw className="mr-2 size-4" />
+            <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={busy}>
+              <RefreshCw className="mr-1.5 size-4" />
               {busy ? "刷新中" : "刷新"}
             </Button>
-            <Button asChild>
+            <Button variant="outline" size="sm" asChild>
               <a href="connections?tab=connections">账户连接</a>
             </Button>
           </div>
         </header>
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <ShieldCheck className="size-4" />
-          德国私有节点 · 仅查询权限 ·{" "}
-          {ledger === null
-            ? "Wealthfolio 账本状态读取中"
-            : ledger.available
-              ? "Wealthfolio 账本已连接"
-              : "Wealthfolio 账本暂不可用"}
-        </p>
         {error && (
           <p
             role="alert"
@@ -1196,7 +1194,7 @@ export function Portfolio() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-semibold tabular-nums">
+              <p className="text-2xl font-semibold tabular-nums">
                 {hidden
                   ? "••••"
                   : unit === "USD" || !context?.net_by_currency?.[unit]
@@ -1220,9 +1218,9 @@ export function Portfolio() {
               <CardTitle className="text-muted-foreground text-sm font-medium">自有账户</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-semibold">{context?.overview.included_accounts ?? "—"}</p>
+              <p className="text-2xl font-semibold tabular-nums">{context?.overview.included_accounts ?? "—"}</p>
               <p className="text-muted-foreground mt-2 text-xs">
-                已估值 {context?.overview.valued_accounts ?? "—"} 个 · 观察与重复账户不计入
+                已估值 {context?.overview.valued_accounts ?? "—"} 个{"\u3000"}观察与重复账户不计入
               </p>
             </CardContent>
           </Card>
@@ -1250,12 +1248,12 @@ export function Portfolio() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-semibold tabular-nums">
+                <p className="text-2xl font-semibold tabular-nums">
                   {today?.change_usd != null ? money(today.change_usd) : "暂不可计算"}
                 </p>
                 <p className="text-muted-foreground mt-2 text-xs">
                   {today?.change_pct != null
-                    ? `${hidden ? "••••" : `${today.change_pct}%`} · `
+                    ? `${hidden ? "••••" : `${today.change_pct}%`}\u3000`
                     : ""}
                   较上一日收盘（温哥华 0 点），含充值与提现
                 </p>
@@ -1264,26 +1262,21 @@ export function Portfolio() {
             </Card>
           </DailyAttribution>
         </section>
-        <nav className="flex gap-2 overflow-x-auto" aria-label="Portfolio 视图">
+        <nav className="mq-tabs" aria-label="Portfolio 视图">
           {tabs.map((item) => (
-            <Button
+            <button
+              type="button"
               key={item}
-              variant={tab === item ? "default" : "outline"}
+              className={"mq-tab" + (tab === item ? " is-on" : "")}
               onClick={() => setTab(item)}
               aria-pressed={tab === item}
             >
               {item}
-            </Button>
+            </button>
           ))}
         </nav>
         <Card className="mq-panel">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Wallet className="size-5" />
-              {tab}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             {tab === "资产总览" && trend.length > 0 && (
               <div className="mb-6 space-y-3">
                 <div className="flex flex-wrap gap-2">
@@ -1358,7 +1351,7 @@ export function Portfolio() {
                 </div>
                 <section className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="mr-2 text-sm font-medium">加密资产 · 2021 年至今</h3>
+                    <h3 className="mr-2 text-sm font-medium">加密资产{"\u3000"}2021 年至今</h3>
                     {(
                       [
                         ["net", "净值"],
@@ -1483,7 +1476,7 @@ export function Portfolio() {
                             ))}
                           </select>
                           <span className="text-muted-foreground text-xs">
-                            共 {shown.length} 笔 · {money(String(sum))}
+                            共 {shown.length} 笔{"\u3000"}{money(String(sum))}
                           </span>
                         </div>
                         <Rows
@@ -1502,7 +1495,7 @@ export function Portfolio() {
                               act: () =>
                                 void removeCashout(
                                   row.id,
-                                  `${row.day} · ${money(row.usd)} · ${row.place}`,
+                                  `${row.day}\u3000${money(row.usd)}\u3000${row.place}`,
                                 ),
                             },
                           ])}
@@ -1519,7 +1512,7 @@ export function Portfolio() {
                       label: places[row.destination] ?? row.destination,
                       value: money(row.moved_usd),
                       share: row.share,
-                      detail: row.places.map((item) => `${item.place} · ${money(item.usd)}`),
+                      detail: row.places.map((item) => `${item.place}\u3000${money(item.usd)}`),
                     }))}
                   />
                 </section>
@@ -1665,11 +1658,11 @@ export function Portfolio() {
                 )}
                 {split === "平台" && (
                   <section>
-                    <h3 className="mb-3 text-sm font-medium">按平台 · 已知净资产</h3>
+                    <h3 className="mb-3 text-sm font-medium">按平台{"\u3000"}已知净资产</h3>
                     <Pie
                       label="平台占比"
                       rows={(allocation?.by_platform ?? []).map((row) => ({
-                        label: `${providers[row.provider] ?? row.provider} · ${row.accounts} 个账户`,
+                        label: `${providers[row.provider] ?? row.provider}\u3000${row.accounts} 个账户`,
                         value: money(row.usd),
                         share: row.share,
                         detail: accounts
@@ -1680,7 +1673,7 @@ export function Portfolio() {
                           )
                           .map(
                             (account) =>
-                              `${privateText(account.label)} · ${money(account.snapshot?.net_usd)}`,
+                              `${privateText(account.label)}\u3000${money(account.snapshot?.net_usd)}`,
                           ),
                       }))}
                     />
@@ -1688,7 +1681,7 @@ export function Portfolio() {
                 )}
                 {split === "托管" && (
                   <section>
-                    <h3 className="mb-3 text-sm font-medium">加密 vs 现实资产 · 已知净资产</h3>
+                    <h3 className="mb-3 text-sm font-medium">加密 vs 现实资产{"\u3000"}已知净资产</h3>
                     <Pie
                       label="加密与现实资产占比"
                       rows={(allocation?.by_realm ?? []).map((row) => ({
@@ -1697,7 +1690,7 @@ export function Portfolio() {
                         share: row.share,
                         detail: row.accounts.map(
                           (item) =>
-                            `${providers[item.provider] ?? item.provider} · ${privateText(item.account)} · ${money(item.usd)}`,
+                            `${providers[item.provider] ?? item.provider}\u3000${privateText(item.account)}\u3000${money(item.usd)}`,
                         ),
                       }))}
                     />
@@ -1709,7 +1702,7 @@ export function Portfolio() {
                 )}
                 {split === "大类" && (
                   <section>
-                    <h3 className="mb-3 text-sm font-medium">按大类 · 已估值持仓</h3>
+                    <h3 className="mb-3 text-sm font-medium">按大类{"\u3000"}已估值持仓</h3>
                     <Pie
                       label="资产大类占比"
                       rows={(allocation?.by_class ?? []).map((row) => {
@@ -1725,7 +1718,7 @@ export function Portfolio() {
                               .slice(0, 12)
                               .map(
                                 (item) =>
-                                  `${item.symbol} · ${money(item.usd)} · ${percent(item.share)}`,
+                                  `${item.symbol}\u3000${money(item.usd)}\u3000${percent(item.share)}`,
                               ),
                             ...(members.length > 12 ? [`…… 另有 ${members.length - 12} 项`] : []),
                           ],
@@ -1737,7 +1730,7 @@ export function Portfolio() {
                 {split === "币种" && (
                   <section>
                     <h3 className="mb-3 text-sm font-medium">
-                      按币种 · 各国货币资产、稳定币与其他加密货币
+                      按币种{"\u3000"}各国货币资产、稳定币与其他加密货币
                     </h3>
                     <Pie
                       label="币种占比"
@@ -1748,12 +1741,12 @@ export function Portfolio() {
                         detail: [
                           ...row.classes.map(
                             (part) =>
-                              `${classes[part.class] ?? part.class}合计 · ${money(part.usd)}`,
+                              `${classes[part.class] ?? part.class}合计\u3000${money(part.usd)}`,
                           ),
                           "——",
                           ...row.items
                             .filter((item) => !small(item.usd))
-                            .map((item) => `${item.symbol} · ${money(item.usd)}`),
+                            .map((item) => `${item.symbol}\u3000${money(item.usd)}`),
                         ],
                       }))}
                     />
@@ -1953,13 +1946,13 @@ export function Portfolio() {
                 </p>
                 {exposure && positions.length > 0 && (
                   <p className="mb-4 text-sm">
-                    多头 {money(exposure.long_usd)} · 空头 {money(exposure.short_usd)} · 净敞口{" "}
-                    {money(exposure.net_usd)} · 总名义 {money(exposure.gross_usd)}
+                    多头 {money(exposure.long_usd)}{"\u3000"}空头 {money(exposure.short_usd)}{"\u3000"}净敞口{" "}
+                    {money(exposure.net_usd)}{"\u3000"}总名义 {money(exposure.gross_usd)}
                     {exposure.gross_to_net_assets
-                      ? ` · 总名义为已知净资产的 ${exposure.gross_to_net_assets} 倍`
+                      ? `\u3000总名义为已知净资产的 ${exposure.gross_to_net_assets} 倍`
                       : ""}
                     {exposure.unvalued_positions
-                      ? ` · ${exposure.unvalued_positions} 个仓位缺少名义价值`
+                      ? `\u3000${exposure.unvalued_positions} 个仓位缺少名义价值`
                       : ""}
                   </p>
                 )}
@@ -1981,7 +1974,7 @@ export function Portfolio() {
                     ...options.map((holding): Cell[] => [
                       holding.symbol,
                       privateText(holding.account),
-                      holding.quantity.startsWith("-") ? "期权 · 卖方" : "期权 · 买方",
+                      holding.quantity.startsWith("-") ? "期权卖方" : "期权买方",
                       sortable(privateText(plain(holding.quantity)), holding.quantity),
                       sortable(money(holding.usd_value), holding.usd_value),
                       holding.pnl != null
@@ -2229,7 +2222,7 @@ export function Portfolio() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            基于 Wealthfolio · AGPL-3.0 · 查看源码
+            基于 Wealthfolio{"\u3000"}AGPL-3.0{"\u3000"}查看源码
           </a>
         </footer>
       </div>
