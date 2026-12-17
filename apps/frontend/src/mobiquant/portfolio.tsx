@@ -163,6 +163,9 @@ const eventNames: Record<string, string> = {
 // After the name of an account no connection reads any more. The asset service puts
 // the same after the names it sends itself, with the fills and their summary.
 const disconnected = "（已断开）";
+// A contract's fills are a row of their own in the summary and share the coin's
+// pair name (BTCUSDT): the asset service's `insights.CONTRACTS`.
+const CONTRACT_SCOPES = new Set(["linear", "inverse", "swap", "futures", "perp"]);
 function date(value: string | undefined) {
   return value ? new Date(value).toLocaleString("zh-CN") : "尚未同步";
 }
@@ -2146,7 +2149,8 @@ export function Portfolio() {
                     <p className="text-muted-foreground mb-4 text-sm">
                       近一年内每个账户、每个标的的买卖与已实现盈亏，金额以该标的的计价币种表示。
                       标“平台”的盈亏是平台自己给出的数字；标“推算”的是按均价成本从这段成交里算出的；
-                      标“不完整”表示这段成交之前就已有持仓（按现持仓倒推），那部分成本未知，数字仅供参考。
+                      标“不完整”表示卖出的一部分在这段成交里没有买入记录（比如充值进来的），那部分成本未知、不计盈亏，数字仅供参考。
+                      现货币种每个账户一行（用 USDT 买、USDC 卖算同一个仓位），提走的币按成本离开、不算盈亏；合约单独一行。
                     </p>
                     <Rows
                       search="搜索标的"
@@ -2162,7 +2166,7 @@ export function Portfolio() {
                         "首笔 – 末笔",
                       ]}
                       rows={(trades?.summary ?? []).map((row) => [
-                        row.instrument,
+                        CONTRACT_SCOPES.has(row.scope) ? `${row.instrument}（合约）` : row.instrument,
                         privateText(row.account),
                         sortable(
                           `${privateText(plain(row.bought))} @ ${plain(row.average_buy)}`,
