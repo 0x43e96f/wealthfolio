@@ -226,6 +226,11 @@ export interface YieldRow {
   scope: string;
   class: string;
   usd: string;
+  // The holding in the asset's own units, the part of `usd` counted as earning, and the
+  // quantity the owner said earns the rate (null: all of it).
+  quantity?: string;
+  earning_usd?: string;
+  limit?: string | null;
   apy?: string;
   source?: "manual" | "auto";
   updated_at?: string | null;
@@ -253,6 +258,21 @@ export async function saveYield(
     body: JSON.stringify({ connection_id, asset, apy }),
   });
   if (!response.ok) throw new Error("年化需为 0–1000 之间的数字");
+}
+// Enter, change or (with null) clear how much of one holding earns its rate, in the
+// asset's own units: an exchange may pay the rate on the first so many only.
+export async function saveYieldLimit(
+  connection_id: string,
+  asset: string,
+  quantity: string | null,
+): Promise<void> {
+  const response = await fetch("api/assets/yields/limit", {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ connection_id, asset, quantity }),
+  });
+  if (!response.ok) throw new Error("计息数量需为大于 0 的数字");
 }
 export interface Trades {
   fills: Fill[];

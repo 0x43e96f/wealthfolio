@@ -28,6 +28,8 @@ import {
   plain,
   type Trades,
   saveYield,
+  saveYieldLimit,
+  type YieldRow,
   type Yields,
   saveCashout,
   deleteCashout,
@@ -912,6 +914,29 @@ export function Portfolio() {
     const rate = answer.trim().replace("%", "");
     try {
       await saveYield(connection, asset, rate === "" ? null : rate);
+      await refresh();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "保存失败");
+    }
+  };
+  const editYieldLimit = async (row: YieldRow) => {
+    // The limit is the account's for the asset, wherever in the account it sits: spot and
+    // an earning product are two rows under one rate and one limit.
+    const held = (yields?.rows ?? [])
+      .filter((other) => other.connection_id === row.connection_id && other.asset === row.asset)
+      .reduce((sum, other) => sum + Number(other.quantity), 0);
+    const answer = window.prompt(
+      `这个账户的 ${row.asset} 里能拿到这个年化的数量` +
+        (Number.isFinite(held)
+          ? `（账户里现在共 ${held.toLocaleString("en-US", { maximumFractionDigits: 2 })}）`
+          : "") +
+        "。先算在理财里的那部分，再算其余。留空并确定 = 全部都算。",
+      row.limit ?? "",
+    );
+    if (answer === null) return;
+    const quantity = answer.trim().replace(/[,，\s]/g, "");
+    try {
+      await saveYieldLimit(row.connection_id, row.asset, quantity === "" ? null : quantity);
       await refresh();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "保存失败");
@@ -2020,24 +2045,47 @@ export function Portfolio() {
                 <p className="text-muted-foreground text-sm">
                   收益是按当前市值和年化估算的，不是实际到账。年化标“平台”的是平台自己给出的利率，随同步更新；
                   标“手填”的是你填的，以你填的为准，清空后恢复为平台利率。
+                  余额是从平台读来的，不能改；只有一部分能拿到年化时，点“改金额”填这个账户里能计息的数量，
+                  收益只按这部分算（先算理财里的），其余计入未生息。
                 </p>
                 <section>
                   <h3 className="mb-3 text-sm font-medium">生息中</h3>
                   <Rows
                     search="搜索资产或账户"
-                    headers={["资产", "账户", "市值", "年化", "来源", "预计月收益", "更新日期", ""]}
+                    headers={[
+                      "资产",
+                      "账户",
+                      "市值",
+                      "计息金额",
+                      "年化",
+                      "来源",
+                      "预计月收益",
+                      "更新日期",
+                      "",
+                      "",
+                    ]}
                     rows={(yields?.rows ?? []).map((row) => [
                       row.asset,
                       privateText(row.account),
                       sortable(money(row.usd), row.usd),
+                      // An answer from before the service knew of limits has no part: all of it earns.
+                      sortable(
+                        money(row.earning_usd ?? row.usd) + (row.limit ? "（手填）" : ""),
+                        row.earning_usd ?? row.usd,
+                      ),
                       sortable(`${row.apy}%`, row.apy),
                       row.source === "manual" ? "手填" : "平台",
                       sortable(money(row.monthly_usd), row.monthly_usd),
                       row.updated_at ? date(row.updated_at).slice(0, 10) : "随同步",
                       {
-                        text: "修改",
+                        text: "改年化",
                         sort: 0,
                         act: () => void editYield(row.connection_id, row.asset, row.apy),
+                      },
+                      {
+                        text: "改金额",
+                        sort: 0,
+                        act: () => void editYieldLimit(row),
                       },
                     ])}
                   />

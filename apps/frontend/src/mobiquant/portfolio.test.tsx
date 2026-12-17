@@ -703,6 +703,81 @@ describe("private Portfolio", () => {
     });
   });
 
+  it("counts only the part of a holding the owner says earns its rate", async () => {
+    const data = context();
+    const row = {
+      connection_id: "owned",
+      account: "My Binance",
+      asset: "USDC",
+      scope: "spot",
+      class: "stablecoin",
+      usd: "248000",
+      quantity: "248493.1168781",
+      earning_usd: "248000",
+      limit: null as string | null,
+      apy: "5.79",
+      source: "manual",
+      updated_at: "2026-12-01T00:00:00+00:00",
+      monthly_usd: "1196.60",
+    };
+    const calls: { url: string; method?: string; body?: string }[] = [];
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        calls.push({ url, method: init?.method, body: init?.body as string });
+        if (init?.method === "PUT") {
+          row.limit = "50000";
+          row.earning_usd = "49950";
+          row.monthly_usd = "241.01";
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(
+              url.endsWith("wealthfolio/status")
+                ? { available: false }
+                : url.endsWith("yields/limit")
+                  ? { ok: true }
+                  : url.endsWith("yields")
+                    ? {
+                        rows: [{ ...row }],
+                        unset: [],
+                        earning_usd: row.earning_usd,
+                        weighted_apy: "5.79",
+                        monthly_usd: row.monthly_usd,
+                        yearly_usd: "0",
+                        idle_usd: "0",
+                      }
+                    : data,
+            ),
+            { status: 200 },
+          ),
+        );
+      }),
+    );
+    vi.stubGlobal("prompt", (message: string) => {
+      asked.push(message);
+      return " 50,000 ";
+    });
+    render(<Portfolio />);
+    fireEvent.click(await screen.findByRole("button", { name: "收益" }));
+    // With nothing entered the whole holding earns: 市值 and 计息金额 read the same.
+    expect((await screen.findAllByText("$248,000.00")).length).toBe(3);
+    fireEvent.click(screen.getByRole("button", { name: "改金额" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "PUT")).toBe(true));
+    const sent = calls.find((call) => call.method === "PUT")!;
+    expect(sent.url.endsWith("api/assets/yields/limit")).toBe(true);
+    expect(JSON.parse(sent.body!)).toEqual({
+      connection_id: "owned",
+      asset: "USDC",
+      quantity: "50000",
+    });
+    expect(asked[0]).toContain("账户里现在共 248,493.12");
+    expect(await screen.findByText("$49,950.00（手填）")).toBeTruthy();
+    expect(screen.getAllByText("$241.01").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "改年化" })).toBeTruthy();
+  });
+
   it("shows the long view and records a new cash-out", async () => {
     const data = context();
     const long = {
