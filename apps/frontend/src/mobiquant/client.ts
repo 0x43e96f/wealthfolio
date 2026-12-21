@@ -390,6 +390,20 @@ export interface Group {
   net_usd: string | null;
   complete: boolean;
 }
+// What the owner reports having put into an account, net of what he took out, one row per currency
+// (MobiQuant's runbook, *Deposits the owner reports*). `usd` is those at the shared rate and `gain_usd`
+// the account's net assets minus it; both null when the account has no reading or a currency no rate.
+export interface CapitalRow {
+  currency: string;
+  amount: string;
+  note: string;
+  updated_at?: string;
+}
+export interface CapitalIn {
+  items: CapitalRow[];
+  usd: string | null;
+  gain_usd: string | null;
+}
 export interface AccountSummary {
   net_usd: string | null;
   cash_usd: string;
@@ -402,6 +416,7 @@ export interface AccountSummary {
 export interface Context {
   groups?: Group[];
   account_summaries?: Record<string, AccountSummary>;
+  capital_in?: Record<string, CapitalIn>;
   fx?: Record<string, string>;
   net_by_currency?: Record<string, string>;
   allocation?: Allocation;
@@ -503,4 +518,46 @@ export async function readAsset<T>(
   }
   if (!response.ok) throw new Error("数据暂不可用，稍后重试");
   return response.json() as Promise<T>;
+}
+
+const CAPITAL_CURRENCIES = ["USD", "CAD", "CNY", "HKD"];
+// "CNY 1,902,186.24" or "HKD 1503602.85; USD 118843.50" as the rows to file; "" is none. A minus sign
+// means more came out than went in. Throws with what to fix.
+export function parseCapital(
+  text: string,
+  note = "",
+): { currency: string; amount: string; note: string }[] {
+  const rows: { currency: string; amount: string; note: string }[] = [];
+  for (const part of text.split(/[;；\n]+/)) {
+    const piece = part.trim();
+    if (!piece) continue;
+    const found = /^([A-Za-z]{3})\s*[:：]?\s*(-?[\d,，]+(?:\.\d+)?)$/.exec(piece);
+    const currency = found?.[1].toUpperCase() ?? "";
+    const amount = found?.[2].replace(/[,，]/g, "") ?? "";
+    if (!found || !CAPITAL_CURRENCIES.includes(currency) || !/[1-9]/.test(amount))
+      throw new Error(
+        "格式：币种 金额，例如 CNY 1902186.24；多个币种用分号隔开（币种：CNY CAD USD HKD）",
+      );
+    if (rows.some((row) => row.currency === currency)) throw new Error("每个币种只填一次");
+    rows.push({ currency, amount, note: note.trim() });
+  }
+  return rows;
+}
+// The same rows as typed, to show again in the box.
+export function capitalText(rows: { currency: string; amount: string }[] | undefined): string {
+  return (rows ?? []).map((row) => `${row.currency} ${row.amount}`).join("; ");
+}
+// File an account's net deposits (replacing what was filed; [] clears them).
+export async function saveCapital(
+  connection_id: string,
+  capital: { currency: string; amount: string; note: string }[],
+): Promise<void> {
+  const response = await fetch("api/assets/connections/" + encodeURIComponent(connection_id), {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ capital }),
+  });
+  if (!response.ok)
+    throw new Error("累计入金需为「币种 金额」，币种 CNY CAD USD HKD，金额不能为 0");
 }

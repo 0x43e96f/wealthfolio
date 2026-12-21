@@ -351,6 +351,94 @@ describe("private Portfolio", () => {
     await waitFor(() => expect(screen.queryByText("1.46×")).toBeNull());
   });
 
+  it("shows what the owner put into an account next to its net assets, and files a change", async () => {
+    const data = context();
+    data.account_summaries = {
+      owned: {
+        net_usd: "123.45",
+        cash_usd: "0",
+        invested_usd: "123.45",
+        gross_exposure_usd: "123.45",
+        borrowed_usd: "0",
+        leverage: "1.00",
+      },
+    };
+    // A loss against HK$1,000 and US$50 reported in: $128.21 + $50 = $178.21 at 7.8, so -$54.76 now.
+    data.capital_in = {
+      owned: {
+        items: [
+          { currency: "HKD", amount: "1000", note: "合计，不是逐笔" },
+          { currency: "USD", amount: "50", note: "" },
+        ],
+        usd: "178.21",
+        gain_usd: "-54.76",
+      },
+    };
+    const sent: { url: string; body: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (init?.method === "PATCH") sent.push({ url, body: init.body as string });
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(url.endsWith("wealthfolio/status") ? { available: false } : data),
+            { status: 200 },
+          ),
+        );
+      }),
+    );
+    vi.stubGlobal(
+      "prompt",
+      vi.fn((question: string) => (question.startsWith("备注") ? "合计" : "HKD 2,000; USD 50")),
+    );
+    render(<Portfolio />);
+    fireEvent.click(await screen.findByRole("button", { name: "My Binance 明细" }));
+    expect(await screen.findByText("累计入金")).toBeTruthy();
+    expect(screen.getByText("$178.21")).toBeTruthy();
+    expect(screen.getByText("净值 − 累计入金")).toBeTruthy();
+    expect(screen.getByText("-$54.76").className).toContain("text-red-600");
+    expect(screen.getByText(/1,000.00 HKD/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "修改" }));
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0].url).toBe("api/assets/connections/owned");
+    expect(JSON.parse(sent[0].body)).toEqual({
+      capital: [
+        { currency: "HKD", amount: "2000", note: "合计" },
+        { currency: "USD", amount: "50", note: "合计" },
+      ],
+    });
+  });
+
+  it("shows no deposits line for an account none were reported for", async () => {
+    const data = context();
+    data.account_summaries = {
+      owned: {
+        net_usd: "123.45",
+        cash_usd: "0",
+        invested_usd: "123.45",
+        gross_exposure_usd: "123.45",
+        borrowed_usd: "0",
+        leverage: "1.00",
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(url.endsWith("wealthfolio/status") ? { available: false } : data),
+            { status: 200 },
+          ),
+        ),
+      ),
+    );
+    render(<Portfolio />);
+    fireEvent.click(await screen.findByRole("button", { name: "My Binance 明细" }));
+    expect(await screen.findByText("现金与稳定币")).toBeTruthy();
+    expect(screen.queryByText("累计入金")).toBeNull();
+    expect(screen.queryByText("净值 − 累计入金")).toBeNull();
+  });
+
   it("shows what was bought and sold per instrument, and whose profit figure it is", async () => {
     const data = context();
     const trades = {

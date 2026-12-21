@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convert, ownedAccounts, usd, type Context } from "./client";
+import { capitalText, convert, ownedAccounts, parseCapital, usd, type Context } from "./client";
 
 describe("financial display and authoritative inclusion", () => {
   it.each([20, {}, [], undefined, "1.2.3", "9".repeat(161)])(
@@ -32,5 +32,32 @@ describe("financial display and authoritative inclusion", () => {
     ];
     const context = { overview: { accounts } } as unknown as Context;
     expect(ownedAccounts(context).map((account) => account.id)).toEqual(["owned"]);
+  });
+});
+
+describe("net deposits as the owner types them", () => {
+  it("reads one or several currencies, with thousands separators and a note", () => {
+    expect(parseCapital("CNY 1,902,186.24", "合计")).toEqual([
+      { currency: "CNY", amount: "1902186.24", note: "合计" },
+    ]);
+    expect(parseCapital("hkd 1503602.85; USD: 118843.50")).toEqual([
+      { currency: "HKD", amount: "1503602.85", note: "" },
+      { currency: "USD", amount: "118843.50", note: "" },
+    ]);
+    expect(parseCapital("CAD -250.5")[0].amount).toBe("-250.5");
+    expect(parseCapital("  ")).toEqual([]);
+  });
+  it("refuses what the service would, and says what to type", () => {
+    for (const bad of ["1902186", "EUR 5", "CNY abc", "CNY 0", "CNY 1; CNY 2", "CNY 1.2.3"])
+      expect(() => parseCapital(bad)).toThrow();
+  });
+  it("shows filed rows again as they are typed", () => {
+    expect(
+      capitalText([
+        { currency: "HKD", amount: "1" },
+        { currency: "USD", amount: "2" },
+      ]),
+    ).toBe("HKD 1; USD 2");
+    expect(capitalText(undefined)).toBe("");
   });
 });

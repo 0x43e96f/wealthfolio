@@ -29,6 +29,9 @@ import {
   type Trades,
   saveYield,
   saveYieldLimit,
+  saveCapital,
+  parseCapital,
+  capitalText,
   type YieldRow,
   type Yields,
   saveCashout,
@@ -922,6 +925,32 @@ export function Portfolio() {
       setError(failure instanceof Error ? failure.message : "保存失败");
     }
   };
+  const editCapital = async (
+    connection: string,
+    name: string,
+    current: { currency: string; amount: string; note: string }[],
+  ) => {
+    const answer = window.prompt(
+      `${name} 的累计入金（转入减转出，按币种填；多个币种用分号隔开，例如 CNY 1902186.24 或 HKD 1503602.85; USD 118843.50）。留空并确定 = 清除。`,
+      capitalText(current),
+    );
+    if (answer === null) return;
+    try {
+      const rows = parseCapital(answer);
+      const note =
+        rows.length > 0
+          ? window.prompt("备注（这个数是怎么来的，可留空）", current[0]?.note ?? "")
+          : "";
+      if (note === null) return;
+      await saveCapital(
+        connection,
+        rows.map((row) => ({ ...row, note: note.trim() })),
+      );
+      await refresh();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "保存失败");
+    }
+  };
   const editYieldLimit = async (row: YieldRow) => {
     // The limit is the account's for the asset, wherever in the account it sits: spot and
     // an earning product are two rows under one rate and one limit.
@@ -1067,9 +1096,22 @@ export function Portfolio() {
     const lines = [...snapshot.holdings]
       .filter((holding) => dust || !small(holding.usd_value))
       .sort((a, b) => Math.abs(Number(b.usd_value ?? 0)) - Math.abs(Number(a.usd_value ?? 0)));
-    const figures: [string, string][] = summary
+    // What the owner says he put in, right after the net assets it is read against; only where he has said.
+    const deposits = context?.capital_in?.[account.id];
+    const gain = deposits?.gain_usd ?? null;
+    const figures: [string, string, string?][] = summary
       ? [
           ["净值", money(summary.net_usd)],
+          ...(deposits
+            ? ([
+                ["累计入金", money(deposits.usd)],
+                [
+                  "净值 − 累计入金",
+                  gain == null ? "—" : (hidden || gain.startsWith("-") ? "" : "+") + money(gain),
+                  gain == null || hidden ? "" : gain.startsWith("-") ? "text-red-600" : "text-green-600",
+                ],
+              ] as [string, string, string?][])
+            : []),
           ["现金与稳定币", money(summary.cash_usd)],
           ["持仓市值", money(summary.invested_usd)],
           ["总敞口", money(summary.gross_exposure_usd)],
@@ -1079,14 +1121,38 @@ export function Portfolio() {
       : [];
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          {figures.map(([title, value]) => (
+        <div
+          className={
+            "grid grid-cols-2 gap-3 " + (figures.length > 6 ? "md:grid-cols-4" : "md:grid-cols-6")
+          }
+        >
+          {figures.map(([title, value, tone]) => (
             <div key={title}>
               <p className="text-muted-foreground text-xs">{title}</p>
-              <p className="font-medium tabular-nums">{value}</p>
+              <p className={"font-medium tabular-nums " + (tone ?? "")}>{value}</p>
             </div>
           ))}
         </div>
+        {deposits && (
+          <p className="text-muted-foreground text-xs">
+            累计入金是你自己报的净入金（转入减转出），不是系统读到的：
+            {deposits.items
+              .map((row) => (hidden ? "••••" : amount(row.amount, row.currency)))
+              .join("　")}
+            {deposits.items
+              .filter((row) => row.note)
+              .map((row) => `\u3000${row.note}`)
+              .join("")}
+            {"\u3000"}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => void editCapital(account.id, account.label, deposits.items)}
+            >
+              修改
+            </button>
+          </p>
+        )}
         <p className="text-muted-foreground text-xs">
           杠杆 = 总敞口 ÷ 净值；总敞口为非现金持仓市值的绝对值加衍生品名义价值。
           {snapshot.missing
