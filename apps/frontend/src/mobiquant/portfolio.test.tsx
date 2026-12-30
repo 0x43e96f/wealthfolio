@@ -866,6 +866,87 @@ describe("private Portfolio", () => {
     expect(screen.getByRole("button", { name: "改年化" })).toBeTruthy();
   });
 
+  it("shows this year market by market, crypto first, and hides the crypto history for stocks", async () => {
+    const data = context();
+    const row = (name: string, result: string, parts: Record<string, string>) => ({
+      name,
+      start_usd: "100",
+      added_usd: "-40",
+      now_usd: "90",
+      result_usd: result,
+      parts,
+    });
+    const long = {
+      points: [],
+      monthly: [],
+      yearly: [],
+      destinations: [],
+      by_year: [],
+      records: [],
+      cashout_total_usd: "0",
+      kept_usd: "0",
+      note: "",
+      this_year: {
+        year: "2026",
+        totals: { crypto: "30", us: "15", cnhk: "-75", all: "-30" },
+        rows: [
+          { ...row("加密货币", "30", { crypto: "30" }), approximate: true },
+          row("IBKR", "20", { us: "20" }),
+          row("富途牛牛", "-65", { us: "-5", cnhk: "-60" }),
+          row("华泰证券", "-15", { cnhk: "-15" }),
+        ],
+        missing: ["老虎证券"],
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              url.endsWith("wealthfolio/status")
+                ? { available: false }
+                : url.endsWith("finance")
+                  ? long
+                  : data,
+            ),
+            { status: 200 },
+          ),
+        ),
+      ),
+    );
+    render(<Portfolio />);
+    fireEvent.click(await screen.findByRole("button", { name: "财务全景" }));
+    const crypto = await screen.findByRole("button", { name: /^加密货币/ });
+    expect(crypto.getAttribute("aria-pressed")).toBe("true");
+    expect(crypto.textContent).toContain("+$30.00 *");
+    expect(screen.getByText(/带 \* 的是约数/)).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "IBKR" })).toBeNull();
+    expect(screen.getByText("按月")).toBeTruthy();
+    expect(screen.getByText(/老虎证券/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /^美股/ }));
+    expect(screen.getByRole("cell", { name: "IBKR" })).toBeTruthy();
+    // Futu's one balance serves two markets: its part shows a result and no balance.
+    const part = screen.getByText("富途牛牛（美股部分）").closest("tr")!;
+    expect(part.textContent).toBe("富途牛牛（美股部分）———-$5.00");
+    expect(screen.queryByText("按月")).toBeNull();
+    expect(screen.queryByText(/带 \* 的是约数/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^A股和港股/ }));
+    expect(screen.getByText("富途牛牛（港股部分）").closest("tr")!.textContent).toContain(
+      "-$60.00",
+    );
+    expect(screen.getByText("华泰证券")).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "IBKR" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^全部/ }));
+    expect(screen.getByText("富途牛牛").closest("tr")!.textContent).toBe(
+      "富途牛牛$100.00-$40.00$90.00-$65.00",
+    );
+    expect(screen.getByText("按月")).toBeTruthy();
+  });
+
   it("shows the long view and records a new cash-out", async () => {
     const data = context();
     const long = {
@@ -1374,7 +1455,8 @@ describe("private Portfolio", () => {
       stubSpending(spending, [], { USD: "1.000000", CAD: "1.421400" });
       render(<Portfolio />);
       fireEvent.click(await screen.findByRole("button", { name: "消费" }));
-      const axis = async () => (await screen.findByRole("img", { name: /每月消费走势/ })).textContent;
+      const axis = async () =>
+        (await screen.findByRole("img", { name: /每月消费走势/ })).textContent;
       expect(await axis()).toMatch(/\$\d/);
       fireEvent.change(await screen.findByRole("combobox", { name: "计价币种" }), {
         target: { value: "CAD" },

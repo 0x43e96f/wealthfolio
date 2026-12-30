@@ -250,6 +250,21 @@ body {
   background: var(--mq-stat);
   border: 1px solid var(--mq-line);
 }
+/* a stat that is also a choice: the picked one wears the chip's colours */
+.mq-pick {
+  cursor: pointer;
+}
+.mq-pick:hover {
+  border-color: var(--mq-chip-on-line);
+}
+.mq-pick:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.mq-pick.is-on {
+  background: var(--mq-chip-on-bg);
+  border-color: var(--mq-chip-on-line);
+}
 /* a group's title inside a panel, after the short coloured bar the site puts before one */
 .mq-page h3 {
   display: flex;

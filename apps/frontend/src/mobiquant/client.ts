@@ -52,7 +52,25 @@ export interface Period {
   result_usd: string | null;
   basis_changed: boolean;
 }
+export type Market = "crypto" | "us" | "cnhk";
+// This year's result: now minus the year's start minus what was put in since. `parts` says how much of an
+// account's result belongs to which market; `missing` names the accounts that could not be valued.
+export interface ThisYear {
+  year: string;
+  totals: Partial<Record<Market | "all", string>>;
+  rows: {
+    name: string;
+    start_usd: string;
+    added_usd: string;
+    now_usd: string;
+    result_usd: string;
+    parts: Partial<Record<Market, string>>;
+    approximate?: boolean; // its start and its present were not counted the same way
+  }[];
+  missing: string[];
+}
 export interface Finance {
+  this_year?: ThisYear;
   points: {
     date: string;
     net_usd: string;

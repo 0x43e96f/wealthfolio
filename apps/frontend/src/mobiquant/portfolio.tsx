@@ -39,7 +39,9 @@ import {
   type Spending,
   updateCashout,
   type Finance,
+  type Market,
   type Period,
+  type ThisYear,
 } from "./client";
 
 const tabs = [
@@ -416,7 +418,11 @@ function TrendView({
   );
 }
 // A cell is its text, or text with the value it sorts by when the two differ.
-type Cell = string | null | undefined | { text: string; sort: number | string; act?: () => void };
+type Cell =
+  | string
+  | null
+  | undefined
+  | { text: string; sort: number | string; act?: () => void; tone?: string };
 const sortable = (text: string, value: string | number | null | undefined): Cell => ({
   text,
   sort: Number(value ?? 0) || 0,
@@ -521,7 +527,13 @@ function Rows({
             {shown.slice(0, 400).map((row, index) => (
               <tr key={index} className="border-b last:border-0">
                 {row.map((cell, column) => (
-                  <td key={column} className="whitespace-nowrap px-4 py-3">
+                  <td
+                    key={column}
+                    className={
+                      "whitespace-nowrap px-4 py-3 " +
+                      ((cell != null && typeof cell === "object" && cell.tone) || "")
+                    }
+                  >
                     {cell != null && typeof cell === "object" && cell.act ? (
                       <button type="button" className="underline" onClick={cell.act}>
                         {cell.text}
@@ -658,6 +670,90 @@ function Pie({
   );
 }
 
+const markets = [
+  ["crypto", "加密货币"],
+  ["us", "美股"],
+  ["cnhk", "A股和港股"],
+  ["all", "全部"],
+] as const;
+
+// What this year made or lost: one figure per market, and the accounts behind the one picked.
+function YearResult({
+  found,
+  market,
+  pick,
+  money,
+  hidden,
+}: {
+  found: ThisYear;
+  market: Market | "all";
+  pick: (market: Market | "all") => void;
+  money: (value: string | null | undefined) => string;
+  hidden: boolean;
+}) {
+  const gain = (value: string | undefined) => {
+    const amount = Number(value ?? 0);
+    const plus = !hidden && amount > 0 ? "+" : "";
+    return {
+      text: plus + money(value),
+      sort: amount,
+      tone: hidden || !amount ? undefined : amount > 0 ? "text-success" : "text-destructive",
+    };
+  };
+  const mark = (cell: ReturnType<typeof gain>, approximate?: boolean) =>
+    approximate ? { ...cell, text: cell.text + " *" } : cell;
+  const marked = (key: Market | "all") =>
+    found.rows.some((row) => row.approximate && (key === "all" || row.parts[key] != null));
+  const rows = found.rows.filter((row) => market === "all" || row.parts[market] != null);
+  // An account that trades in two markets has one balance: only its result can be told apart.
+  const rough = rows.some((row) => row.approximate);
+  const shared = market !== "all" && rows.some((row) => Object.keys(row.parts).length > 1);
+  return (
+    <section className="space-y-4">
+      <h3 className="text-sm font-medium">{found.year} 年赚了还是亏了</h3>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label="看哪一块">
+        {markets.map(([key, title]) => {
+          const total = mark(gain(found.totals[key]), marked(key));
+          return (
+            <button
+              type="button"
+              key={key}
+              className={"mq-stat mq-pick text-left" + (market === key ? " is-on" : "")}
+              aria-pressed={market === key}
+              onClick={() => pick(key)}
+            >
+              <span className="text-muted-foreground block text-xs">{title}</span>
+              <span className={"block text-xl font-semibold tabular-nums " + (total.tone ?? "")}>
+                {found.totals[key] == null ? "没有数据" : total.text}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <Rows
+        headers={["账户", "年初", "今年转入", "现在", "今年盈亏"]}
+        rows={rows.map((row) => {
+          const split = market !== "all" && Object.keys(row.parts).length > 1;
+          return [
+            split ? `${row.name}（${market === "us" ? "美股" : "港股"}部分）` : row.name,
+            split ? "—" : sortable(money(row.start_usd), row.start_usd),
+            split ? "—" : sortable(money(row.added_usd), row.added_usd),
+            split ? "—" : sortable(money(row.now_usd), row.now_usd),
+            mark(gain(market === "all" ? row.result_usd : row.parts[market]), row.approximate),
+          ];
+        })}
+      />
+      <p className="text-muted-foreground text-xs">
+        盈亏 = 现在 − 年初 − 今年转入，自己加进去的钱不算赚的；转入是负数，表示取出来的更多。
+        {shared && "富途的美股和港股共用一个账户，余额分不开，合起来的数在“全部”里。"}
+        {rough && "带 * 的是约数：年初用的是手工表格，现在是自动读的，两边算进去的钱包不完全一样。"}
+        {found.missing.length > 0 &&
+          `这次没算进去：${found.missing.join("、")}（年初数、累计入金、汇率或现在的余额缺了一样）。`}
+      </p>
+    </section>
+  );
+}
+
 export function Portfolio() {
   const [context, setContext] = useState<Context | null>(null);
   const [ledger, setLedger] = useState<LedgerStatus | null>(null); // null until its status has been read
@@ -672,6 +768,7 @@ export function Portfolio() {
   const [finance, setFinance] = useState<Finance | null>(null);
   const [spending, setSpending] = useState<Spending | null>(null);
   const [line, setLine] = useState<"net" | "generated">("net");
+  const [market, setMarket] = useState<Market | "all">("crypto");
   const [entry, setEntry] = useState({
     day: "",
     place: "",
@@ -1108,7 +1205,11 @@ export function Portfolio() {
                 [
                   "净值 − 累计入金",
                   gain == null ? "—" : (hidden || gain.startsWith("-") ? "" : "+") + money(gain),
-                  gain == null || hidden ? "" : gain.startsWith("-") ? "text-red-600" : "text-green-600",
+                  gain == null || hidden
+                    ? ""
+                    : gain.startsWith("-")
+                      ? "text-red-600"
+                      : "text-green-600",
                 ],
               ] as [string, string, string?][])
             : []),
@@ -1428,294 +1529,314 @@ export function Portfolio() {
             )}
             {tab === "财务全景" && (
               <div className="space-y-8">
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {(
-                    [
-                      ["加密资产现值", money(finance?.points[finance.points.length - 1]?.net_usd)],
-                      ["累计出金", money(finance?.cashout_total_usd)],
-                      [
-                        "累计创造（现值 + 出金）",
-                        money(finance?.points[finance.points.length - 1]?.generated_usd),
-                      ],
-                      ["出金后仍在各账户里的", money(finance?.kept_usd)],
-                    ] as const
-                  ).map(([title, value]) => (
-                    <div key={title} className="mq-stat">
-                      <p className="text-muted-foreground text-xs">{title}</p>
-                      <p className="text-xl font-semibold tabular-nums">{value}</p>
-                    </div>
-                  ))}
-                </div>
-                <section className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="mr-2 text-sm font-medium">加密资产{"\u3000"}2021 年至今</h3>
-                    {(
-                      [
-                        ["net", "净值"],
-                        ["generated", "净值 + 累计出金"],
-                      ] as const
-                    ).map(([value, title]) => (
-                      <button
-                        type="button"
-                        key={value}
-                        className={"mq-chip" + (line === value ? " is-on" : "")}
-                        onClick={() => setLine(value)}
-                        aria-pressed={line === value}
-                      >
-                        {title}
-                      </button>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="ml-auto"
-                      onClick={() => {
-                        const form = document.getElementById("cashout-form");
-                        form?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-                        document.getElementById("cashout-day")?.focus();
-                      }}
-                    >
-                      ＋ 记一笔出金
-                    </Button>
-                  </div>
-                  {longLine.length > 0 && !hidden && <Trend points={longLine} money={money} />}
-                  <p className="text-muted-foreground text-xs">
-                    {finance?.note}
-                    “净值 + 累计出金”把取走的钱加回去，看的是加密这边一共创造了多少。
-                  </p>
-                </section>
-                <section>
-                  <h3 className="mb-3 text-sm font-medium">按年</h3>
-                  <Rows
-                    headers={["年份", "年末净值", "当年出金", "净值变化", "当年盈亏"]}
-                    rows={[...(finance?.yearly ?? [])].reverse().map((row) => [
-                      { text: row.period, sort: row.period, act: () => showPeriod(row.period) },
-                      sortable(money(row.close_usd), row.close_usd),
-                      {
-                        text: money(row.cashout_usd),
-                        sort: Number(row.cashout_usd) || 0,
-                        act: () => showPeriod(row.period),
-                      },
-                      row.change_usd == null
-                        ? "—"
-                        : sortable(money(row.change_usd), row.change_usd),
-                      result(row),
-                    ])}
+                {finance?.this_year && finance.this_year.rows.length > 0 && (
+                  <YearResult
+                    found={finance.this_year}
+                    market={market}
+                    pick={setMarket}
+                    money={money}
+                    hidden={hidden}
                   />
-                </section>
-                <section>
-                  <h3 className="mb-3 text-sm font-medium">按月</h3>
-                  <Rows
-                    search="搜索月份，例如 2024"
-                    headers={["月份", "月末净值", "当月出金", "净值变化", "当月盈亏"]}
-                    rows={[...(finance?.monthly ?? [])].reverse().map((row) => [
-                      { text: row.period, sort: row.period, act: () => showPeriod(row.period) },
-                      sortable(money(row.close_usd), row.close_usd),
-                      {
-                        text: money(row.cashout_usd),
-                        sort: Number(row.cashout_usd) || 0,
-                        act: () => showPeriod(row.period),
-                      },
-                      row.change_usd == null
-                        ? "—"
-                        : sortable(money(row.change_usd), row.change_usd),
-                      result(row),
-                    ])}
-                  />
-                  <p className="text-muted-foreground mt-2 text-xs">
-                    盈亏 = 净值变化 +
-                    当期出金：取走的钱是赚到的，不是亏掉的。没有记录的月份不显示。带 *
-                    的那一期跨越了手工记录和自动同步的交接，两边统计的钱包不完全相同，数字不可比。
-                  </p>
-                </section>
-                <section id="cashout-list">
-                  <h3 className="mb-3 text-sm font-medium">
-                    出金明细（可编辑，漏记的日期直接在上面补记）
-                  </h3>
-                  {(() => {
-                    const all = finance?.records ?? [];
-                    const years = [
-                      ...new Set([listYear, ...all.map((row) => row.day.slice(0, 4))]),
-                    ].sort((a, b) => b.localeCompare(a));
-                    const shown = all.filter(
-                      (row) =>
-                        (!listYear || row.day.startsWith(listYear)) &&
-                        (!listMonth || row.day.slice(5, 7) === listMonth),
-                    );
-                    const sum = shown.reduce((total, row) => total + Number(row.usd), 0);
-                    return (
-                      <>
-                        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                          <select
-                            aria-label="明细年份"
-                            value={listYear}
-                            onChange={(event) => setListYear(event.target.value)}
-                            className="border-input bg-background h-9 rounded-md border px-2"
-                          >
-                            <option value="">全部年份</option>
-                            {years.map((year) => (
-                              <option key={year} value={year}>
-                                {year} 年
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            aria-label="明细月份"
-                            value={listMonth}
-                            onChange={(event) => setListMonth(event.target.value)}
-                            className="border-input bg-background h-9 rounded-md border px-2"
-                          >
-                            <option value="">全部月份</option>
-                            {Array.from({ length: 12 }, (_, index) =>
-                              String(index + 1).padStart(2, "0"),
-                            ).map((month) => (
-                              <option key={month} value={month}>
-                                {Number(month)} 月
-                              </option>
-                            ))}
-                          </select>
-                          <span className="text-muted-foreground text-xs">
-                            共 {shown.length} 笔{"\u3000"}
-                            {money(String(sum))}
-                          </span>
+                )}
+                {(market === "crypto" || market === "all") && (
+                  <div className="space-y-8">
+                    <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                      {(
+                        [
+                          [
+                            "加密资产现值",
+                            money(finance?.points[finance.points.length - 1]?.net_usd),
+                          ],
+                          ["累计出金", money(finance?.cashout_total_usd)],
+                          [
+                            "累计创造（现值 + 出金）",
+                            money(finance?.points[finance.points.length - 1]?.generated_usd),
+                          ],
+                          ["出金后仍在各账户里的", money(finance?.kept_usd)],
+                        ] as const
+                      ).map(([title, value]) => (
+                        <div key={title} className="mq-stat">
+                          <p className="text-muted-foreground text-xs">{title}</p>
+                          <p className="text-xl font-semibold tabular-nums">{value}</p>
                         </div>
-                        <Rows
-                          headers={["日期", "金额", "去向", "经由", "备注", "", ""]}
-                          empty="这个时间段还没有出金记录。"
-                          rows={shown.map((row) => [
-                            row.day,
-                            sortable(money(row.usd), row.usd),
-                            places[row.destination] ?? row.destination,
-                            row.place,
-                            row.note || "—",
-                            { text: "编辑", sort: 0, act: () => startEdit(row) },
-                            {
-                              text: "删除",
-                              sort: 0,
-                              act: () =>
-                                void removeCashout(
-                                  row.id,
-                                  `${row.day}\u3000${money(row.usd)}\u3000${row.place}`,
-                                ),
-                            },
-                          ])}
-                        />
-                      </>
-                    );
-                  })()}
-                </section>
-                <section>
-                  <h3 className="mb-3 text-sm font-medium">出金去了哪里</h3>
-                  <Pie
-                    label="出金去向"
-                    rows={(finance?.destinations ?? []).map((row) => ({
-                      label: places[row.destination] ?? row.destination,
-                      value: money(row.moved_usd),
-                      share: row.share,
-                      detail: row.places.map((item) => `${item.place}\u3000${money(item.usd)}`),
-                    }))}
-                  />
-                </section>
-                <section>
-                  <h3 className="mb-3 text-sm font-medium">转过去的钱，现在还剩多少</h3>
-                  <Rows
-                    headers={["去向", "累计转入", "现在的余额", "差额"]}
-                    rows={(finance?.destinations ?? []).map((row) => [
-                      places[row.destination] ?? row.destination,
-                      sortable(money(row.moved_usd), row.moved_usd),
-                      row.held_usd == null ? "已花掉" : sortable(money(row.held_usd), row.held_usd),
-                      row.difference_usd == null
-                        ? sortable(money("-" + row.moved_usd), -Number(row.moved_usd))
-                        : sortable(money(row.difference_usd), row.difference_usd),
-                    ])}
-                  />
-                  <p className="text-muted-foreground mt-2 text-xs">
-                    差额是这些年在当地的开销加上那里的投资盈亏，两者从这些数字里分不开。现在的余额随汇率和行情变动。
-                  </p>
-                </section>
-                <section>
-                  <h3 className="mb-3 text-sm font-medium">各年出金去向</h3>
-                  <Rows
-                    headers={["年份", ...Object.keys(places).map((key) => places[key])]}
-                    rows={[...(finance?.by_year ?? [])]
-                      .reverse()
-                      .map((row) => [
-                        row.year,
-                        ...Object.keys(places).map((key) =>
-                          row[key] ? sortable(money(row[key]), row[key]) : "—",
-                        ),
-                      ])}
-                  />
-                </section>
-                <section id="cashout-form">
-                  <h3 className="mb-3 text-sm font-medium">
-                    {editing ? "修改这笔出金" : "记一笔新的出金"}
-                  </h3>
-                  <div className="flex flex-wrap items-end gap-2 text-sm">
-                    <input
-                      type="date"
-                      id="cashout-day"
-                      aria-label="出金日期"
-                      value={entry.day}
-                      onChange={(event) => setEntry({ ...entry, day: event.target.value })}
-                      className="border-input bg-background h-9 rounded-md border px-2"
-                    />
-                    <input
-                      aria-label="经由"
-                      placeholder="经由（如 okx、bylls）"
-                      value={entry.place}
-                      onChange={(event) => setEntry({ ...entry, place: event.target.value })}
-                      className="border-input bg-background h-9 w-44 rounded-md border px-2"
-                    />
-                    <input
-                      aria-label="美元金额"
-                      placeholder="美元金额"
-                      inputMode="decimal"
-                      value={entry.usd}
-                      onChange={(event) => setEntry({ ...entry, usd: event.target.value })}
-                      className="border-input bg-background h-9 w-32 rounded-md border px-2"
-                    />
-                    <select
-                      aria-label="去向"
-                      value={entry.destination}
-                      onChange={(event) => setEntry({ ...entry, destination: event.target.value })}
-                      className="border-input bg-background h-9 rounded-md border px-2"
-                    >
-                      {Object.entries(places).map(([key, title]) => (
-                        <option key={key} value={key}>
-                          {title}
-                        </option>
                       ))}
-                    </select>
-                    <input
-                      aria-label="备注"
-                      placeholder="备注（做什么用，可不填）"
-                      maxLength={200}
-                      value={entry.note}
-                      onChange={(event) => setEntry({ ...entry, note: event.target.value })}
-                      className="border-input bg-background h-9 w-64 rounded-md border px-2"
-                    />
-                    <Button
-                      size="sm"
-                      disabled={!entry.day || !entry.place || !entry.usd}
-                      onClick={() => void addCashout()}
-                    >
-                      {editing ? "保存修改" : "保存"}
-                    </Button>
-                    {editing && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setEditing(null);
-                          setEntry({ ...entry, day: "", place: "", usd: "", note: "" });
-                        }}
-                      >
-                        取消修改
-                      </Button>
-                    )}
+                    </div>
+                    <section className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="mr-2 text-sm font-medium">加密资产{"\u3000"}2021 年至今</h3>
+                        {(
+                          [
+                            ["net", "净值"],
+                            ["generated", "净值 + 累计出金"],
+                          ] as const
+                        ).map(([value, title]) => (
+                          <button
+                            type="button"
+                            key={value}
+                            className={"mq-chip" + (line === value ? " is-on" : "")}
+                            onClick={() => setLine(value)}
+                            aria-pressed={line === value}
+                          >
+                            {title}
+                          </button>
+                        ))}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="ml-auto"
+                          onClick={() => {
+                            const form = document.getElementById("cashout-form");
+                            form?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+                            document.getElementById("cashout-day")?.focus();
+                          }}
+                        >
+                          ＋ 记一笔出金
+                        </Button>
+                      </div>
+                      {longLine.length > 0 && !hidden && <Trend points={longLine} money={money} />}
+                      <p className="text-muted-foreground text-xs">
+                        {finance?.note}
+                        “净值 + 累计出金”把取走的钱加回去，看的是加密这边一共创造了多少。
+                      </p>
+                    </section>
+                    <section>
+                      <h3 className="mb-3 text-sm font-medium">按年</h3>
+                      <Rows
+                        headers={["年份", "年末净值", "当年出金", "净值变化", "当年盈亏"]}
+                        rows={[...(finance?.yearly ?? [])].reverse().map((row) => [
+                          { text: row.period, sort: row.period, act: () => showPeriod(row.period) },
+                          sortable(money(row.close_usd), row.close_usd),
+                          {
+                            text: money(row.cashout_usd),
+                            sort: Number(row.cashout_usd) || 0,
+                            act: () => showPeriod(row.period),
+                          },
+                          row.change_usd == null
+                            ? "—"
+                            : sortable(money(row.change_usd), row.change_usd),
+                          result(row),
+                        ])}
+                      />
+                    </section>
+                    <section>
+                      <h3 className="mb-3 text-sm font-medium">按月</h3>
+                      <Rows
+                        search="搜索月份，例如 2024"
+                        headers={["月份", "月末净值", "当月出金", "净值变化", "当月盈亏"]}
+                        rows={[...(finance?.monthly ?? [])].reverse().map((row) => [
+                          { text: row.period, sort: row.period, act: () => showPeriod(row.period) },
+                          sortable(money(row.close_usd), row.close_usd),
+                          {
+                            text: money(row.cashout_usd),
+                            sort: Number(row.cashout_usd) || 0,
+                            act: () => showPeriod(row.period),
+                          },
+                          row.change_usd == null
+                            ? "—"
+                            : sortable(money(row.change_usd), row.change_usd),
+                          result(row),
+                        ])}
+                      />
+                      <p className="text-muted-foreground mt-2 text-xs">
+                        盈亏 = 净值变化 +
+                        当期出金：取走的钱是赚到的，不是亏掉的。没有记录的月份不显示。带 *
+                        的那一期跨越了手工记录和自动同步的交接，两边统计的钱包不完全相同，数字不可比。
+                      </p>
+                    </section>
+                    <section id="cashout-list">
+                      <h3 className="mb-3 text-sm font-medium">
+                        出金明细（可编辑，漏记的日期直接在上面补记）
+                      </h3>
+                      {(() => {
+                        const all = finance?.records ?? [];
+                        const years = [
+                          ...new Set([listYear, ...all.map((row) => row.day.slice(0, 4))]),
+                        ].sort((a, b) => b.localeCompare(a));
+                        const shown = all.filter(
+                          (row) =>
+                            (!listYear || row.day.startsWith(listYear)) &&
+                            (!listMonth || row.day.slice(5, 7) === listMonth),
+                        );
+                        const sum = shown.reduce((total, row) => total + Number(row.usd), 0);
+                        return (
+                          <>
+                            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                              <select
+                                aria-label="明细年份"
+                                value={listYear}
+                                onChange={(event) => setListYear(event.target.value)}
+                                className="border-input bg-background h-9 rounded-md border px-2"
+                              >
+                                <option value="">全部年份</option>
+                                {years.map((year) => (
+                                  <option key={year} value={year}>
+                                    {year} 年
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                aria-label="明细月份"
+                                value={listMonth}
+                                onChange={(event) => setListMonth(event.target.value)}
+                                className="border-input bg-background h-9 rounded-md border px-2"
+                              >
+                                <option value="">全部月份</option>
+                                {Array.from({ length: 12 }, (_, index) =>
+                                  String(index + 1).padStart(2, "0"),
+                                ).map((month) => (
+                                  <option key={month} value={month}>
+                                    {Number(month)} 月
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-muted-foreground text-xs">
+                                共 {shown.length} 笔{"\u3000"}
+                                {money(String(sum))}
+                              </span>
+                            </div>
+                            <Rows
+                              headers={["日期", "金额", "去向", "经由", "备注", "", ""]}
+                              empty="这个时间段还没有出金记录。"
+                              rows={shown.map((row) => [
+                                row.day,
+                                sortable(money(row.usd), row.usd),
+                                places[row.destination] ?? row.destination,
+                                row.place,
+                                row.note || "—",
+                                { text: "编辑", sort: 0, act: () => startEdit(row) },
+                                {
+                                  text: "删除",
+                                  sort: 0,
+                                  act: () =>
+                                    void removeCashout(
+                                      row.id,
+                                      `${row.day}\u3000${money(row.usd)}\u3000${row.place}`,
+                                    ),
+                                },
+                              ])}
+                            />
+                          </>
+                        );
+                      })()}
+                    </section>
+                    <section>
+                      <h3 className="mb-3 text-sm font-medium">出金去了哪里</h3>
+                      <Pie
+                        label="出金去向"
+                        rows={(finance?.destinations ?? []).map((row) => ({
+                          label: places[row.destination] ?? row.destination,
+                          value: money(row.moved_usd),
+                          share: row.share,
+                          detail: row.places.map((item) => `${item.place}\u3000${money(item.usd)}`),
+                        }))}
+                      />
+                    </section>
+                    <section>
+                      <h3 className="mb-3 text-sm font-medium">转过去的钱，现在还剩多少</h3>
+                      <Rows
+                        headers={["去向", "累计转入", "现在的余额", "差额"]}
+                        rows={(finance?.destinations ?? []).map((row) => [
+                          places[row.destination] ?? row.destination,
+                          sortable(money(row.moved_usd), row.moved_usd),
+                          row.held_usd == null
+                            ? "已花掉"
+                            : sortable(money(row.held_usd), row.held_usd),
+                          row.difference_usd == null
+                            ? sortable(money("-" + row.moved_usd), -Number(row.moved_usd))
+                            : sortable(money(row.difference_usd), row.difference_usd),
+                        ])}
+                      />
+                      <p className="text-muted-foreground mt-2 text-xs">
+                        差额是这些年在当地的开销加上那里的投资盈亏，两者从这些数字里分不开。现在的余额随汇率和行情变动。
+                      </p>
+                    </section>
+                    <section>
+                      <h3 className="mb-3 text-sm font-medium">各年出金去向</h3>
+                      <Rows
+                        headers={["年份", ...Object.keys(places).map((key) => places[key])]}
+                        rows={[...(finance?.by_year ?? [])]
+                          .reverse()
+                          .map((row) => [
+                            row.year,
+                            ...Object.keys(places).map((key) =>
+                              row[key] ? sortable(money(row[key]), row[key]) : "—",
+                            ),
+                          ])}
+                      />
+                    </section>
+                    <section id="cashout-form">
+                      <h3 className="mb-3 text-sm font-medium">
+                        {editing ? "修改这笔出金" : "记一笔新的出金"}
+                      </h3>
+                      <div className="flex flex-wrap items-end gap-2 text-sm">
+                        <input
+                          type="date"
+                          id="cashout-day"
+                          aria-label="出金日期"
+                          value={entry.day}
+                          onChange={(event) => setEntry({ ...entry, day: event.target.value })}
+                          className="border-input bg-background h-9 rounded-md border px-2"
+                        />
+                        <input
+                          aria-label="经由"
+                          placeholder="经由（如 okx、bylls）"
+                          value={entry.place}
+                          onChange={(event) => setEntry({ ...entry, place: event.target.value })}
+                          className="border-input bg-background h-9 w-44 rounded-md border px-2"
+                        />
+                        <input
+                          aria-label="美元金额"
+                          placeholder="美元金额"
+                          inputMode="decimal"
+                          value={entry.usd}
+                          onChange={(event) => setEntry({ ...entry, usd: event.target.value })}
+                          className="border-input bg-background h-9 w-32 rounded-md border px-2"
+                        />
+                        <select
+                          aria-label="去向"
+                          value={entry.destination}
+                          onChange={(event) =>
+                            setEntry({ ...entry, destination: event.target.value })
+                          }
+                          className="border-input bg-background h-9 rounded-md border px-2"
+                        >
+                          {Object.entries(places).map(([key, title]) => (
+                            <option key={key} value={key}>
+                              {title}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          aria-label="备注"
+                          placeholder="备注（做什么用，可不填）"
+                          maxLength={200}
+                          value={entry.note}
+                          onChange={(event) => setEntry({ ...entry, note: event.target.value })}
+                          className="border-input bg-background h-9 w-64 rounded-md border px-2"
+                        />
+                        <Button
+                          size="sm"
+                          disabled={!entry.day || !entry.place || !entry.usd}
+                          onClick={() => void addCashout()}
+                        >
+                          {editing ? "保存修改" : "保存"}
+                        </Button>
+                        {editing && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditing(null);
+                              setEntry({ ...entry, day: "", place: "", usd: "", note: "" });
+                            }}
+                          >
+                            取消修改
+                          </Button>
+                        )}
+                      </div>
+                    </section>
                   </div>
-                </section>
+                )}
               </div>
             )}
             {tab === "消费" && spending && (
@@ -2216,7 +2337,8 @@ export function Portfolio() {
                       近一年内每个账户、每个标的的买卖与已实现盈亏，金额以该标的的计价币种表示。
                       标“平台”的盈亏是平台自己给出的数字；标“推算”的是按均价成本从这段成交里算出的；
                       标“不完整”表示卖出的一部分在这段成交里没有买入记录（比如充值进来的），那部分成本未知、不计盈亏，数字仅供参考。
-                      现货币种每个账户一行（用 USDT 买、USDC 卖算同一个仓位），提走的币按成本离开、不算盈亏；合约单独一行。
+                      现货币种每个账户一行（用 USDT 买、USDC
+                      卖算同一个仓位），提走的币按成本离开、不算盈亏；合约单独一行。
                     </p>
                     <Rows
                       search="搜索标的"
@@ -2232,7 +2354,9 @@ export function Portfolio() {
                         "首笔 – 末笔",
                       ]}
                       rows={(trades?.summary ?? []).map((row) => [
-                        CONTRACT_SCOPES.has(row.scope) ? `${row.instrument}（合约）` : row.instrument,
+                        CONTRACT_SCOPES.has(row.scope)
+                          ? `${row.instrument}（合约）`
+                          : row.instrument,
                         privateText(row.account),
                         sortable(
                           `${privateText(plain(row.bought))} @ ${plain(row.average_buy)}`,
