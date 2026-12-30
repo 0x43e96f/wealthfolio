@@ -929,7 +929,7 @@ describe("private Portfolio", () => {
     expect(screen.getByRole("cell", { name: "IBKR" })).toBeTruthy();
     // Futu's one balance serves two markets: its part shows a result and no balance.
     const part = screen.getByText("富途牛牛（美股部分）").closest("tr")!;
-    expect(part.textContent).toBe("富途牛牛（美股部分）———-$5.00");
+    expect(part.textContent).toBe("富途牛牛（美股部分）-$5.00———");
     expect(screen.queryByText("按月")).toBeNull();
     expect(screen.queryByText(/带 \* 的是约数/)).toBeNull();
 
@@ -942,7 +942,7 @@ describe("private Portfolio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^全部/ }));
     expect(screen.getByText("富途牛牛").closest("tr")!.textContent).toBe(
-      "富途牛牛$100.00-$40.00$90.00-$65.00",
+      "富途牛牛-$65.00$100.00-$40.00$90.00",
     );
     expect(screen.getByText("按月")).toBeTruthy();
   });

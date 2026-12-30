@@ -723,7 +723,12 @@ function YearResult({
               onClick={() => pick(key)}
             >
               <span className="text-muted-foreground block text-xs">{title}</span>
-              <span className={"block text-xl font-semibold tabular-nums " + (total.tone ?? "")}>
+              <span
+                className={
+                  "block whitespace-nowrap text-base font-semibold tabular-nums md:text-xl " +
+                  (total.tone ?? "")
+                }
+              >
                 {found.totals[key] == null ? "没有数据" : total.text}
               </span>
             </button>
@@ -731,15 +736,15 @@ function YearResult({
         })}
       </div>
       <Rows
-        headers={["账户", "年初", "今年转入", "现在", "今年盈亏"]}
+        headers={["账户", "今年盈亏", "年初", "今年转入", "现在"]}
         rows={rows.map((row) => {
           const split = market !== "all" && Object.keys(row.parts).length > 1;
           return [
             split ? `${row.name}（${market === "us" ? "美股" : "港股"}部分）` : row.name,
+            mark(gain(market === "all" ? row.result_usd : row.parts[market]), row.approximate),
             split ? "—" : sortable(money(row.start_usd), row.start_usd),
             split ? "—" : sortable(money(row.added_usd), row.added_usd),
             split ? "—" : sortable(money(row.now_usd), row.now_usd),
-            mark(gain(market === "all" ? row.result_usd : row.parts[market]), row.approximate),
           ];
         })}
       />
