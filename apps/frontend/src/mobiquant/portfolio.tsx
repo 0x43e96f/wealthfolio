@@ -1562,7 +1562,9 @@ export function Portfolio() {
                       ).map(([title, value]) => (
                         <div key={title} className="mq-stat">
                           <p className="text-muted-foreground text-xs">{title}</p>
-                          <p className="text-xl font-semibold tabular-nums">{value}</p>
+                          <p className="whitespace-nowrap text-base font-semibold tabular-nums md:text-xl">
+                            {value}
+                          </p>
                         </div>
                       ))}
                     </div>
@@ -2233,7 +2235,9 @@ export function Portfolio() {
                   ).map(([title, value]) => (
                     <div key={title} className="mq-stat">
                       <p className="text-muted-foreground text-xs">{title}</p>
-                      <p className="text-xl font-semibold tabular-nums">{value}</p>
+                      <p className="whitespace-nowrap text-base font-semibold tabular-nums md:text-xl">
+                        {value}
+                      </p>
                     </div>
                   ))}
                 </div>
